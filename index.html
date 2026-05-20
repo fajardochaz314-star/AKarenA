@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Para Ti</title>
+    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Poppins:wght@600&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #050505; /* Fondo negro puro para resaltar los colores */
+            overflow: hidden;
+        }
+
+        #canvasContainer {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 1.5s ease, transform 1.5s ease;
+        }
+
+        canvas {
+            position: absolute;
+        }
+
+        /* Estilo del mensaje basado exactamente en tu imagen */
+        #message {
+            position: absolute;
+            font-family: 'Dancing Script', cursive;
+            font-size: 7.5rem;
+            color: #ffeb99; /* Amarillo pastel brillante */
+            opacity: 0;
+            transform: scale(0.6);
+            transition: opacity 2s cubic-bezier(0.175, 0.885, 0.32, 1.275), transform 2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            text-align: center;
+            text-shadow: 0 0 15px #ffcc00, 0 0 30px rgba(255, 204, 0, 0.6);
+            z-index: 10;
+        }
+
+        .hide-flower {
+            opacity: 0 !important;
+            transform: scale(0.7) translateY(-40px) !important;
+        }
+
+        .show-message {
+            opacity: 1 !important;
+            transform: scale(1) !important;
+        }
+
+        @media (max-width: 600px) {
+            #message { font-size: 4.5rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="canvasContainer">
+        <canvas id="sunflowerCanvas"></canvas>
+    </div>
+    
+    <div id="message">TE AMO ❤️</div>
+
+    <script>
+        const canvas = document.getElementById('sunflowerCanvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('canvasContainer');
+        const message = document.getElementById('message');
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        let angle = 0;              // Rotación constante de la corona
+        let currentPetals = 0;      // Pétalos dibujados actualmente
+        const maxPetals = 80;       // Total de pétalos (doble capa de 40 para realismo)
+        const drawSpeed = 0.25;     // Velocidad con la que brotan los pétalos uno a uno
+        let isAnimating = true;
+
+        // Función para dibujar un pétalo realista con curvas Bézier apuntadas
+        function drawRealisticPetal(ctx, length) {
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            // Lado izquierdo del pétalo hacia la punta
+            ctx.bezierCurveTo(-length * 0.16, -length * 0.3, -length * 0.12, -length * 0.9, 0, -length);
+            // Lado derecho volviendo al centro
+            ctx.bezierCurveTo(length * 0.12, -length * 0.9, length * 0.16, -length * 0.3, 0, 0);
+            ctx.fill();
+            ctx.stroke();
+        }
+
+        function animate() {
+            if (!isAnimating) return;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2 - 40; // Elevado para dar espacio al tallo
+            const size = Math.min(canvas.width, canvas.height) / 3.8;
+
+            // 1. TALLO Y HOJAS REALISTAS (Estáticos abajo de la flor)
+            ctx.save();
+            ctx.lineWidth = size * 0.07;
+            ctx.strokeStyle = "#1e441e"; // Verde oscuro realista
+            ctx.lineCap = "round";
+
+            // Tallo central con una leve curva natural
+            ctx.beginPath();
+            ctx.moveTo(centerX, centerY);
+            ctx.quadraticCurveTo(centerX - 15, centerY + size * 1.2, centerX - 5, canvas.height);
+            ctx.stroke();
+
+            // Hoja izquierda estilizada
+            ctx.fillStyle = "#2a5c2a";
+            ctx.beginPath();
+            ctx.ellipse(centerX - size * 0.45, centerY + size * 0.8, size * 0.4, size * 0.18, Math.PI / 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Hoja derecha estilizada
+            ctx.beginPath();
+            ctx.ellipse(centerX + size * 0.45, centerY + size * 1.1, size * 0.38, size * 0.16, -Math.PI / 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+
+
+            // 2. CORONA DE PÉTALOS (Girando y apareciendo uno por uno)
+            ctx.save();
+            ctx.translate(centerX, centerY);
+            ctx.rotate(angle); // Hace girar los pétalos
+
+            // Filtro de suavizado y sombra para realismo
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = "rgba(230, 126, 34, 0.3)";
+
+            const limit = Math.min(currentPetals, maxPetals);
+            
+            for (let i = 0; i < limit; i++) {
+                ctx.save();
+                
+                // Configuración de doble capa (pétalos internos y externos intercalados)
+                let isInnerLayer = i % 2 === 0;
+                let petalAngle = (i * (Math.PI * 2) / (maxPetals / 2));
+                ctx.rotate(petalAngle);
+
+                let petalLength = size * (isInnerLayer ? 0.9 : 1.05);
+
+                // Degradado realista: Centro naranja/fuego hacia puntas amarillas brillantes
+                let grad = ctx.createLinearGradient(0, 0, 0, -petalLength);
+                grad.addColorStop(0, "#d35400");   // Base naranja oscuro
+                grad.addColorStop(0.2, "#e67e22"); // Naranja intermedio
+                grad.addColorStop(0.5, "#f1c40f"); // Amarillo Girasol
+                grad.addColorStop(1, "#fffd75");   // Punta iluminada
+
+                ctx.fillStyle = grad;
+                ctx.strokeStyle = "rgba(139, 69, 19, 0.2)"; // Borde marrón suave para dar profundidad
+                ctx.lineWidth = 1;
+
+                drawRealisticPetal(ctx, petalLength);
+                ctx.restore();
+            }
+            ctx.restore();
+
+
+            // 3. CENTRO SEMILLAS DEL GIRASOL (Cubre el nacimiento de los pétalos)
+            ctx.save();
+            ctx.translate(centerX, centerY);
+            
+            // El centro gira al revés muy lento para dar un efecto óptico de textura en movimiento
+            ctx.rotate(-angle * 0.2); 
+
+            // Disco oscuro principal
+            let centerGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, size * 0.33);
+            centerGrad.addColorStop(0, "#1a0d00"); // Centro casi negro
+            centerGrad.addColorStop(0.8, "#3e2000"); // Marrón oscuro
+            centerGrad.addColorStop(1, "#7e4a00"); // Anillo exterior dorado/marrón
+            
+            ctx.fillStyle = centerGrad;
+            ctx.beginPath();
+            ctx.arc(0, 0, size * 0.33, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Textura de semillas en relieve (Anillo de floretes)
+            ctx.fillStyle = "#d35400";
+            for (let j = 0; j < 45; j++) {
+                ctx.rotate((Math.PI * 2) / 45);
+                ctx.beginPath();
+                ctx.arc(size * 0.29, 0, size * 0.02, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.fillStyle = "#f39c12";
+                ctx.beginPath();
+                ctx.arc(size * 0.25, 0, size * 0.015, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+
+
+            // --- MANEJO DE ANIMACIONES ---
+            angle += 0.006; // Velocidad de rotación suave
+            
+            if (currentPetals < maxPetals) {
+                currentPetals += drawSpeed; // Añade una fracción de pétalo por frame (efecto "brote")
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        // Iniciar el renderizado
+        animate();
+
+        // --- TEMPORIZADOR EXACTO DE 20 SEGUNDOS ---
+        const TIEMPO_ESPERA = 20000;
+
+        setTimeout(() => {
+            // Desvanecer el girasol con animación limpia hacia arriba
+            container.classList.add('hide-flower');
+
+            // Mostrar el mensaje brillante con efecto de escala
+            setTimeout(() => {
+                isAnimating = false; // Parar el canvas para optimizar rendimiento
+                message.classList.add('show-message');
+            }, 1200);
+
+        }, TIEMPO_ESPERA);
+    </script>
+</body>
+</html>
